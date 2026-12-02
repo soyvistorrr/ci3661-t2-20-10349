@@ -1,0 +1,241 @@
+CI-3661 — Laboratorio de Lenguajes de Programación I (Sep–Dic 2026)
+Tarea 2: Práctica de Prolog
+Nombre: Víctor Hernández
+Carnet: 20-10349
+
+=====================================================================
+Declaración de uso de asistentes de IA
+=====================================================================
+Utilicé Antigravity (Google DeepMind) como apoyo para repasar los
+conceptos de la Clase 8 (hechos, reglas, unificación, backtracking,
+recursión en listas y modos de uso en Prolog), depurar errores de
+sintaxis y verificar el comportamiento de las consultas en SWI-Prolog.
+Todo el código fue escrito, probado y verificado por mí en SWI-Prolog.
+
+=====================================================================
+Problema 1 — Inciso (c)
+=====================================================================
+Supón que alguien agrega por error el hecho prela(ci4721, ma1111),
+que crea un ciclo en el grafo de prelaciones.
+
+Pregunta 1:
+¿Qué pasa con la consulta prelacion_total(ma1111, X) si se piden
+todas las respuestas con ;? ¿Y con prelacion_total(ci3661, ma1111)?
+Explica por qué, en términos del árbol de búsqueda, no solo qué
+observas.
+
+Respuesta:
+- Consulta prelacion_total(ma1111, X) pidiendo todas las respuestas (;):
+  Prolog devuelve primero las prelaciones directas (X = ma1112 ;
+  X = ci2525) al aplicar la cláusula base prela(A, B), y luego entra
+  en la cláusula recursiva prela(A, Z), prelacion_total(Z, B)
+  recorriendo el grafo en profundidad (DFS) sobre el árbol de búsqueda
+  SLD. Al descender por las ramas que llegan a ci4721 (por ejemplo,
+  ma1111 -> ci2525 -> ci2526 -> ci2527 -> ci3725 -> ci4721), el hecho
+  agregado prela(ci4721, ma1111) vuelve a llevar la búsqueda al nodo
+  ma1111, creando ramas infinitas en el árbol SLD. Como no hay registro
+  de nodos visitados, al seguir pidiendo soluciones con ; nunca termina
+  y vuelve a generar indefinidamente las mismas materias.
+
+- Consulta prelacion_total(ci3661, ma1111):
+  Termina inmediatamente con false. En el árbol de búsqueda SLD, tanto
+  la cláusula base prela(ci3661, ma1111) como el primer objetivo de la
+  cláusula recursiva prela(ci3661, Z) fallan en el primer paso porque
+  ci3661 no tiene ninguna arista saliente en prela/2. El árbol de
+  búsqueda se corta de inmediato (es finito) y nunca alcanza el ciclo.
+
+Pregunta 2:
+¿Cambia algo si inviertes el orden de las dos cláusulas de tu
+prelacion_total? ¿Y si inviertes el orden de los objetivos en la
+cláusula recursiva? Pruébalo y explícalo.
+
+Respuesta:
+- Si invierto el orden de las dos cláusulas (poniendo la cláusula
+  recursiva prela(A, Z), prelacion_total(Z, B) antes del caso base
+  prela(A, B)):
+  * En prelacion_total(ma1111, X): sí cambia drásticamente. Al explorar
+    en profundidad primero la cláusula recursiva, Prolog desciende por
+    el ciclo ma1111 -> ci2525 -> ci2526 -> ci2527 -> ci3725 -> ci4721 ->
+    ma1111 -> ... sin llegar jamás a la cláusula base. Por eso entra en
+    recursión infinita (agotando el stack) sin imprimir ni siquiera la
+    primera respuesta.
+  * En prelacion_total(ci3661, ma1111): no cambia; sigue fallando de
+    inmediato con false porque prela(ci3661, Z) falla antes de hacer la
+    llamada recursiva.
+
+- Si invierto el orden de los objetivos en la cláusula recursiva
+  (prelacion_total(Z, B), prela(A, Z)):
+  * Sí cambia, porque el predicado pasa a tener recursión por la
+    izquierda (se invoca prelacion_total(Z, B) con Z libre antes de
+    restringir Z con prela(A, Z)).
+  * En prelacion_total(ci3661, ma1111): deja de terminar. Aunque ci3661
+    no tiene salidas, Prolog nunca llega a evaluar prela(ci3661, Z)
+    porque primero intenta resolver prelacion_total(Z, ma1111), que con
+    el ciclo y la recursión izquierda abre ramas infinitas hasta agotar
+    la memoria.
+  * En prelacion_total(ma1111, X): entrega primero las prelaciones
+    directas del caso base (ma1112, ci2525) y luego, al pasar por
+    backtracking a la cláusula recursiva, entra en búsqueda infinita.
+
+=====================================================================
+Problema 2 — Inciso (c)
+=====================================================================
+Pregunta:
+¿Cuántas veces responde aplazado(kyoko) si pides más respuestas con ;?
+¿Por qué? ¿Es un error?
+
+Respuesta:
+- Responde 2 veces (true ; true ; false).
+- ¿Por qué? Porque en academico.pl existen dos hechos distintos de
+  nota/3 para kyoko con calificación menor que 50:
+  nota(kyoko, ma1111, 35) y nota(kyoko, ci3725, 48). Al hacer
+  backtracking, Prolog encuentra una demostración por cada materia en
+  la que kyoko está aplazada.
+- ¿Es un error? No es un error. En Prolog un predicado tiene éxito una
+  vez por cada prueba válida distinta en el árbol de búsqueda SLD; como
+  kyoko aplazó dos materias, existen dos formas válidas de satisfacer
+  aplazado(kyoko).
+
+=====================================================================
+Problema 2 — Inciso (e)
+=====================================================================
+Pregunta:
+¿Por qué companeros(madoka, homura) tiene éxito más de una vez?
+¿Qué pasa si la condición E1 \== E2 va al principio de la regla en vez
+de al final? Prueba la consulta companeros(X, Y) con ambas versiones y
+explica la diferencia.
+
+Respuesta:
+- ¿Por qué companeros(madoka, homura) tiene éxito más de una vez?
+  Tiene éxito 2 veces porque madoka y homura comparten dos materias en
+  cursa/2: ci2613 y ci3661. Cada instanciación distinta de M genera una
+  solución en el backtracking.
+
+- Prueba de companeros(X, Y) con ambas versiones y explicación:
+  * Con E1 \== E2 al final (cursa(E1, M), cursa(E2, M), E1 \== E2):
+    Primeras respuestas en SWI-Prolog:
+      X = madoka, Y = kyoko ;
+      X = madoka, Y = homura ;
+      X = madoka, Y = sayaka ; ...
+    Aquí nunca aparece un estudiante como compañero de sí mismo, porque
+    cursa(E1, M) y cursa(E2, M) instancian primero E1 y E2 con átomos,
+    y luego E1 \== E2 descarta correctamente los casos en que son el
+    mismo estudiante.
+
+  * Con E1 \== E2 al principio (E1 \== E2, cursa(E1, M), cursa(E2, M)):
+    Primeras respuestas en SWI-Prolog:
+      X = Y, Y = madoka ;
+      X = madoka, Y = kyoko ;
+      X = Y, Y = madoka ; ...
+    Aparecen pares inválidos donde un estudiante es compañero de sí
+    mismo (madoka con madoka). Esto ocurre porque \== comprueba
+    desigualdad sintáctica en el momento exacto en que se evalúa: al
+    inicio de la regla X e Y son dos variables libres distintas, por lo
+    que X \== Y tiene éxito de inmediato, y después cursa(X, M) y
+    cursa(Y, M) pueden unificar ambas variables con el mismo átomo.
+
+=====================================================================
+Problema 3 — Inciso (c)
+=====================================================================
+Pregunta:
+Tabla de modos, con tu carnet. Sea D la lista de los siete dígitos de
+tu carnet, en orden. Para cada uno de tus dos predicados (comprimir/2 y
+expandir/2) y cada uno de los cuatro modos (+,+), (+,-), (-,+), (-,-),
+escribe la consulta exacta que hiciste (usa D y la compresión de D
+donde haga falta), lo que respondió SWI-Prolog (primeras respuestas,
+false, error o "no termina") y una explicación de una o dos líneas de
+por qué, en términos de tu código. Termina con un párrafo: ¿se puede
+escribir un solo predicado que funcione bien en los modos (+,-) y
+(-,+)? ¿Qué habría que cambiar en el tuyo?
+
+Datos de mi carnet (20-10349):
+  D = [2,0,1,0,3,4,9]
+  C = [2-1,0-1,1-1,0-1,3-1,4-1,9-1]
+
+--- Tabla de modos para comprimir/2 ---
+
+1. Modo (+,+):
+   Consulta:    comprimir([2,0,1,0,3,4,9], [2-1,0-1,1-1,0-1,3-1,4-1,9-1]).
+   Respuesta:   true.
+   Explicación: comprimir_aux/4 recorre la lista conocida comparando
+                dígitos instanciados con == y \==, arma la compresión y
+                unifica exactamente con el segundo argumento.
+
+2. Modo (+,-):
+   Consulta:    comprimir([2,0,1,0,3,4,9], C).
+   Respuesta:   C = [2-1, 0-1, 1-1, 0-1, 3-1, 4-1, 9-1]. (una sola respuesta)
+   Explicación: Es el modo principal de mi implementación; como X == Y y
+                X \== Y son mutuamente excluyentes sobre átomos/números
+                instanciados, construye C en una sola pasada sin
+                backtracking extra.
+
+3. Modo (-,+):
+   Consulta:    comprimir(L, [2-1,0-1,1-1,0-1,3-1,4-1,9-1]).
+   Respuesta:   L = [2, 0, 1, 0, 3, 4, 9]. (y false al pedir más con ;)
+   Explicación: Funciona para mi carnet solo porque todos los dígitos
+                consecutivos son distintos (todas las cantidades son 1):
+                al estar L libre, en comprimir_aux/4 las variables X e Y
+                son distintas, así que X == Y falla y entra por X \== Y
+                unificando cada elemento con N = 1. Si hubiera alguna
+                corrida con N > 1 (por ejemplo [a-2]), fallaría con
+                false porque nunca entra por la cláusula X == Y.
+
+4. Modo (-,-):
+   Consulta:    comprimir(L, C).
+   Respuesta:   L = [], C = [] ;
+                L = [_A], C = [_A-1] ;
+                L = [_A, _B], C = [_A-1, _B-1] ;
+                L = [_A, _B, _C], C = [_A-1, _B-1, _C-1] ; ... (infinitas)
+   Explicación: Primero unifica el caso base [], [] y luego por la
+                cláusula X \== Y genera infinitamente listas crecientes
+                de variables libres con contador 1 (nunca genera
+                corridas con N > 1 porque X == Y falla entre variables
+                libres distintas).
+
+--- Tabla de modos para expandir/2 ---
+
+5. Modo (+,+):
+   Consulta:    expandir([2-1,0-1,1-1,0-1,3-1,4-1,9-1], [2,0,1,0,3,4,9]).
+   Respuesta:   true.
+   Explicación: Cada par X-N tiene N instanciado (> 0), repetir/3 genera
+                los bloques y append/3 verifica que su concatenación
+                coincide con el segundo argumento.
+
+6. Modo (+,-):
+   Consulta:    expandir([2-1,0-1,1-1,0-1,3-1,4-1,9-1], L).
+   Respuesta:   L = [2, 0, 1, 0, 3, 4, 9].
+   Explicación: Es el modo principal de expandir/2: como cada N viene
+                instanciado y es > 0, repetir/3 construye las N copias
+                de X y append/3 concatena los prefijos en L.
+
+7. Modo (-,+):
+   Consulta:    expandir(C, [2,0,1,0,3,4,9]).
+   Respuesta:   ERROR: Arguments are not sufficiently instantiated
+                (instantiation_error en N > 0).
+   Explicación: La lista no vacía no unifica con el caso base [], por lo
+                que entra a la segunda cláusula con N sin instanciar y
+                la comparación aritmética N > 0 lanza un error de
+                instanciación.
+
+8. Modo (-,-):
+   Consulta:    expandir(C, L).
+   Respuesta:   C = [], L = [] ;
+                ERROR: Arguments are not sufficiently instantiated
+                (instantiation_error en N > 0).
+   Explicación: La primera cláusula devuelve de inmediato C = [], L = [],
+                pero al pedir más soluciones entra a la segunda cláusula
+                con N libre y vuelve a lanzar instantiation_error en N > 0.
+
+--- ¿Se puede escribir un solo predicado para (+,-) y (-,+)? ---
+Sí es posible escribir un solo predicado relacional que funcione bien
+tanto en el modo (+,-) como en (-,+), pero no con los operadores no
+lógicos de Prolog clásico que utiliza mi código (==, \==, is y >), ya
+que todos ellos exigen que sus operandos estén instanciados al momento
+de evaluarse y por eso rompen la bidireccionalidad. Para lograrlo habría
+que cambiar dos cosas en mi solución: (1) sustituir == y \== por
+unificación (=) y la restricción lógica dif/2 (que se pospone hasta que
+las variables tengan valor), y (2) sustituir la aritmética evaluada (is
+y >) por restricciones aritméticas declarativas como library(clpfd)
+(#=, #>) o por aritmética estructural de Peano (0 y s(N)), ordenando
+los objetivos de modo que el tamaño de las listas acote la búsqueda en
+ambos sentidos.
